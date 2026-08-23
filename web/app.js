@@ -1213,7 +1213,7 @@ function initHistoryToggle() {
 function initSimpleMode() {
   const stored = localStorage.getItem("poker.simple");
   const simple = stored === null
-    ? matchMedia("(max-width: 640px)").matches
+    ? matchMedia("(max-width: 767px)").matches
     : stored === "1";
   const box = el("simple-toggle").querySelector("input");
   box.checked = simple;
@@ -1224,7 +1224,7 @@ function initSimpleMode() {
   });
   // Auto-follow the breakpoint until the user makes an explicit choice, so
   // rotating/resizing onto a narrow screen switches to the stacked view.
-  matchMedia("(max-width: 640px)").addEventListener("change", (e) => {
+  matchMedia("(max-width: 767px)").addEventListener("change", (e) => {
     if (localStorage.getItem("poker.simple") !== null) return;
     box.checked = e.matches;
     document.body.classList.toggle("simple", e.matches);
@@ -1366,9 +1366,12 @@ function seatPosition(rel, total) {
   // Human (rel 0) sits bottom-centre; others spread clockwise around an ellipse.
   const theta = Math.PI / 2 + (rel / total) * 2 * Math.PI;
   // Radii kept clear of the seat box's half-width/height so side and end seats
-  // stay inside the felt oval rather than spilling over its rim.
+  // stay inside the felt oval rather than spilling over its rim. The vertical
+  // radius is the tighter one because the felt now shrinks to the space left
+  // over on short screens (down to 380px), where 40% would push the top and
+  // bottom seats onto the rail.
   const x = 50 + 42 * Math.cos(theta);
-  const y = 50 + 40 * Math.sin(theta);
+  const y = 50 + 37 * Math.sin(theta);
   return { x, y };
 }
 
@@ -1380,8 +1383,10 @@ function renderSeats(v) {
   const anchor = youIdx >= 0 ? youIdx : 0;
 
   // Scale seat boxes down as the table fills so they stay clear of each other.
+  // This is the ceiling only — the CSS clamps the actual width to a share of the
+  // felt so seats shrink with a narrow felt instead of spilling over the rim.
   const n = players.length;
-  seats.style.setProperty("--seat-w", (n > 10 ? 104 : n > 7 ? 114 : 124) + "px");
+  seats.style.setProperty("--seat-max", (n > 10 ? 104 : n > 7 ? 114 : 124) + "px");
   seats.classList.toggle("crowded", n > 8);
 
   players.forEach((p, idx) => {
@@ -1409,7 +1414,7 @@ function renderSeats(v) {
     // re-renders and reconnects; own cards stay in #hole, so skip is_you.
     const reveal = !p.is_you ? handReveals[p.player_id] : null;
     div.innerHTML =
-      `<div class="name">${esc(p.name)} ${badges.join(" ")}</div>` +
+      `<div class="name"><span class="pname">${esc(p.name)}</span> ${badges.join(" ")}</div>` +
       (p.style ? `<div class="style">${esc(p.style)}</div>` : "") +
       `<div class="chips">${p.chips}</div>` +
       `<div class="bet${won ? " win" : ""}">${won ? "+" + won.amount : p.bet_this_round ? "bet " + p.bet_this_round : ""}</div>` +

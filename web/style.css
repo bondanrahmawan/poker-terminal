@@ -32,6 +32,18 @@
   --glow: rgba(227, 179, 65, 0.45);
   --scrollbar-thumb: #3a4553;
   --scrollbar-thumb-hover: #4a5666;
+
+  /* Spacing scale — 4px base. Every gap, pad and margin below picks a step from
+     this list so tight groups and generous separations stay distinguishable
+     instead of collapsing into one ad-hoc middle value. */
+  --s-1: 0.25rem;   /*  4 — inside a single element */
+  --s-2: 0.5rem;    /*  8 — between siblings in one group */
+  --s-3: 0.75rem;   /* 12 — group padding */
+  --s-4: 1rem;      /* 16 — between groups */
+  --s-5: 1.5rem;    /* 24 — screen padding, between regions */
+  --s-6: 2rem;      /* 32 — between major sections */
+  /* Clearance for the fixed theme toggle so no screen's first row runs under it. */
+  --top-strip: 2.75rem;
 }
 
 :root[data-theme="light"] {
@@ -91,7 +103,9 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
-.screen { padding: 1.5rem; max-width: 1000px; margin: 0 auto; }
+/* The theme toggle is fixed to the top-right of every screen, so the top strip
+   is reserved rather than left for the first row to collide with. */
+.screen { padding: var(--top-strip) var(--s-5) var(--s-5); max-width: 1000px; margin: 0 auto; }
 .hidden { display: none; }
 
 /* ── Theme toggle (global, fixed) ─────────────────────────────────────────── */
@@ -106,13 +120,13 @@ body {
 #theme-toggle:hover { background: var(--surface-3); }
 
 /* ── Settings form ────────────────────────────────────────────────────────── */
-#settings h1 { text-align: center; }
-#settings-form { display: grid; gap: 0.75rem; max-width: 420px; margin: 0 auto; }
+#settings h1 { text-align: center; margin: 0 0 var(--s-6); }
+#settings-form { display: grid; gap: var(--s-3); max-width: 420px; margin: 0 auto; }
 #settings-form label { display: block; }
-#settings-form label.inline { display: flex; align-items: center; gap: 0.4rem; }
+#settings-form label.inline { display: flex; align-items: center; gap: var(--s-2); }
 #settings-form input[type="text"],
 #settings-form input[type="number"] {
-  width: 100%; padding: 0.45rem; margin-top: 0.2rem;
+  width: 100%; padding: var(--s-2); margin-top: var(--s-1);
   background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 6px;
 }
 #settings-form input:focus-visible,
@@ -120,8 +134,18 @@ body {
 #action-bar input:focus-visible, #sv-difficulty:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
 }
-#settings-form fieldset { border: 1px solid var(--border); border-radius: 6px; }
-#settings-form fieldset label.inline { display: inline-flex; margin-right: 1rem; }
+/* Fieldsets carry the grouping, so they get more room around them than the
+   fields inside them get from each other. */
+#settings-form fieldset {
+  border: 1px solid var(--border); border-radius: 6px;
+  margin: var(--s-2) 0; padding: var(--s-2) var(--s-3) var(--s-3);
+}
+#settings-form fieldset legend { padding: 0 var(--s-1); color: var(--text-dim); font-size: 0.85rem; }
+#settings-form fieldset label.inline { display: inline-flex; margin-right: var(--s-4); }
+/* Long option labels stack instead of wrapping mid-phrase. */
+#settings-options { display: grid; gap: var(--s-2); }
+#settings-options label.inline { margin-right: 0; }
+#settings-form button[type="submit"] { margin-top: var(--s-2); }
 button {
   padding: 0.5rem 1rem; cursor: pointer;
   background: var(--accent); color: var(--accent-contrast); border: none;
@@ -133,52 +157,88 @@ button:active { transform: translateY(1px); }
 button:disabled { background: var(--surface-3); color: var(--text-dim); cursor: default; }
 
 /* ── Table layout ─────────────────────────────────────────────────────────────
-   Symmetric 3-column grid: an empty left spacer balances the History sidebar so
-   the play column stays centred in the viewport. Collapses to a single stack
-   below 860px. */
+   Two columns — play column + History rail — sized so the play column reaches
+   its full 900px rather than being squeezed by balancing spacers. The screen box
+   is centred by its own `margin: 0 auto`, so no empty left column is needed.
+
+   Vertically the play column is a viewport-height grid: header and your-seat
+   panel take what they need, the felt takes the rest. That keeps the action bar
+   on screen instead of pushing it past the fold on short laptops. */
 #table:not(.hidden) {
   display: grid;
-  grid-template-columns: 260px minmax(0, 900px) 260px;
+  grid-template-columns: minmax(0, 900px) 260px;
   justify-content: center;
-  gap: 1rem;
-  align-items: start;
-  max-width: 1500px;
+  gap: var(--s-4);
+  align-items: stretch;
+  max-width: 1224px;
+  /* Fill the viewport minus this screen's own padding, so the play column ends
+     exactly at the fold rather than one padding-height past it. */
+  min-height: calc(100dvh - var(--top-strip) - var(--s-5));
 }
-#table-main { grid-column: 2; min-width: 0; }
-#history-panel { grid-column: 3; justify-self: start; }
-#table-header { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; margin-bottom: 0.6rem; }
-#table-info { display: flex; flex: 1; gap: 0.5rem 1rem; flex-wrap: wrap; min-width: 0; color: var(--text-dim); }
+#table-main {
+  grid-column: 1;
+  min-width: 0;
+  display: grid;
+  /* The felt floor yields on short windows — better a smaller table than an
+     action bar pushed off the bottom. */
+  grid-template-rows: auto minmax(min(380px, 48vh), 1fr) auto auto;
+  row-gap: var(--s-3);
+}
+#history-panel { grid-column: 2; }
+
+/* Header: three groups, not eight equal controls. The row gap between groups is
+   three steps wider than the gap inside them, so the grouping survives wrapping. */
+#table-header { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); align-items: center; }
+#table-info { display: flex; flex: 1 1 12rem; gap: var(--s-1) var(--s-4); flex-wrap: wrap; min-width: 0; color: var(--text-dim); }
 #table-info span:first-child { font-weight: 600; color: var(--text); }
-#simple-toggle, #styles-toggle { flex-shrink: 0; font-size: 0.85rem; cursor: pointer; }
-#simple-toggle input, #styles-toggle input { cursor: pointer; }
+#hdr-actions { display: flex; gap: var(--s-2); flex-shrink: 0; }
+#hdr-toggles { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); flex-shrink: 0; }
+#hdr-toggles label { display: inline-flex; align-items: center; gap: var(--s-1); font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+#hdr-toggles input { cursor: pointer; }
 
 /* ── History panel ──────────────────────────────────────────────────────────── */
+/* Stretches the full height of the play column rather than sitting as a short
+   stub beside it; #history scrolls inside. Collapsed, it shrinks to its button. */
 #history-panel {
   width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
-  max-height: 600px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  min-height: 0; align-self: stretch;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
 }
 #history-toggle {
   background: var(--surface-2); color: var(--text); border: none; border-bottom: 1px solid var(--border);
-  border-radius: 8px 8px 0 0; text-align: left; font-size: 0.85rem; padding: 0.45rem 0.6rem; font-weight: 500;
+  border-radius: 8px 8px 0 0; text-align: left; font-size: 0.85rem; padding: var(--s-2) var(--s-3); font-weight: 500;
 }
 #history-toggle:hover { background: var(--surface-3); }
-#history { flex: 1; overflow-y: auto; padding: 0.4rem 0.6rem; font-size: 0.8rem; line-height: 1.55; }
+#history { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s-2) var(--s-3); font-size: 0.8rem; line-height: 1.55; }
 #history .h-line { color: var(--text-dim); }
-#history .h-hand { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px solid var(--border); font-weight: 600; color: var(--accent); }
-#history-panel.collapsed { max-height: none; }
+#history .h-hand { margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); font-weight: 600; color: var(--accent); }
+#history-panel.collapsed { align-self: start; }
 #history-panel.collapsed #history { display: none; }
 #history-panel.collapsed #history-toggle { border-bottom: none; border-radius: 8px; }
 
-/* ── Caption strip ──────────────────────────────────────────────────────────── */
-#caption { text-align: center; min-height: 1.6rem; margin: 0.6rem 0; font-weight: 600; color: var(--accent-strong); }
+/* ── Caption strip ────────────────────────────────────────────────────────────
+   Narration belongs with the table, so it sits inside the felt just under the
+   pot — the one band left clear by the seat ring (the centre block ends near
+   57% of the felt height, your own seat starts near 84%). Absolute placement
+   keeps the community cards from shifting as captions appear and clear. */
+#caption {
+  position: absolute; left: 50%; top: 62%; transform: translateX(-50%);
+  width: max-content; max-width: min(60%, 460px);
+  text-align: center; min-height: 1.6rem; font-weight: 600; color: var(--accent-strong);
+}
 
 .seat.acting { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
 
+/* The felt fills whatever the header and your-seat panel leave over (grid row
+   `minmax(380px, 1fr)`), capped so it stays an ellipse on tall screens. */
 #felt {
   position: relative;
-  height: 540px;
+  height: auto;
+  min-height: min(380px, 48vh);
+  max-height: 540px;
   max-width: 900px;
   margin: 0 auto;
+  width: 100%;
   background: radial-gradient(120% 105% at 50% 0%, var(--felt-1) 0%, var(--felt-2) 72%);
   border-radius: 270px / 170px;
   box-shadow:
@@ -189,11 +249,15 @@ button:disabled { background: var(--surface-3); color: var(--text-dim); cursor: 
 
 #seats { position: absolute; inset: 0; }
 
+/* Seat boxes track the felt's width, not a fixed pixel size: the ring sits at
+   ±42% of the felt, so a fixed 124px box spills off the rim once the felt drops
+   below ~775px. The percentage keeps the clearance constant at every width;
+   --seat-max is set per-table by renderSeats() as the table fills up. */
 .seat {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: var(--seat-w, 120px);
-  padding: 0.45rem 0.5rem;
+  width: clamp(92px, 13%, var(--seat-max, 124px));
+  padding: var(--s-2) var(--s-2);
   text-align: center;
   background: var(--seat-bg);
   border: 1px solid var(--border);
@@ -203,9 +267,13 @@ button:disabled { background: var(--surface-3); color: var(--text-dim); cursor: 
   box-shadow: 0 2px 8px -2px var(--shadow);
 }
 /* Crowded tables (many seats): shrink the boxes and drop the archetype line so
-   the seats don't collide around the rim. */
-#seats.crowded .seat { padding: 0.3rem 0.35rem; font-size: 0.74rem; }
+   the seats don't collide around the rim. Long names ellipsise rather than wrap
+   to a second line — an extra line of name costs ~19px of seat height, which is
+   what makes 11+ seats collide at the top and bottom of the ring. */
+#seats.crowded .seat { padding: var(--s-1); font-size: 0.74rem; }
 #seats.crowded .seat .style { display: none; }
+#seats.crowded .seat .name { display: flex; justify-content: center; gap: var(--s-1); min-width: 0; }
+#seats.crowded .seat .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Identity ring (cyan) marks your own seat; the amber "acting" ring below marks
    whose turn it is. When it's your turn both apply, so re-assert acting's amber. */
 .seat.you { border-color: var(--you); box-shadow: 0 0 0 1px var(--you), 0 2px 10px -2px var(--shadow); }
@@ -246,8 +314,8 @@ body.hide-styles .seat .style { display: none; }
   position: absolute; top: 50%; left: 50%;
   transform: translate(-50%, -50%); text-align: center;
 }
-#community { display: flex; gap: 0.35rem; justify-content: center; }
-#pot { margin-top: 0.6rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+#community { display: flex; gap: var(--s-1); justify-content: center; }
+#pot { margin-top: var(--s-2); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 /* ── Cards ────────────────────────────────────────────────────────────────── */
 .card {
@@ -266,16 +334,27 @@ body.hide-styles .seat .style { display: none; }
 }
 .card.empty { background: transparent; border: 1px dashed var(--border); box-shadow: none; }
 
-#hole { display: flex; gap: 0.5rem; justify-content: center; margin: 1rem 0 0.25rem; }
+/* ── Your seat ────────────────────────────────────────────────────────────────
+   Your cards, your made hand and your controls are one decision, so they read as
+   one block: 4px between them, a surface behind them, and the row gap of the
+   play column separating the whole thing from the felt. */
+#you-panel {
+  display: grid; gap: var(--s-1);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+#hole { display: flex; gap: var(--s-2); justify-content: center; }
 #hole .card { min-width: 3rem; height: 4rem; font-size: 1.5rem; }
-#hand-name { text-align: center; min-height: 1.2rem; margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-dim); }
+#hand-name { text-align: center; min-height: 1.2rem; font-size: 0.9rem; color: var(--text-dim); }
 
 /* ── Action bar ───────────────────────────────────────────────────────────── */
 #action-bar {
-  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center;
-  min-height: 2.5rem; padding: 0.5rem; border: 1px solid transparent; border-radius: 10px;
+  display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: center;
+  min-height: 2.5rem; padding: var(--s-1); border: 1px solid transparent; border-radius: 10px;
 }
-#action-bar .raise-panel { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; width: 100%; justify-content: center; margin-top: 0.5rem; }
+#action-bar .raise-panel { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; width: 100%; justify-content: center; margin-top: var(--s-2); }
 #action-bar input[type="range"] { width: 220px; accent-color: var(--accent); }
 #action-bar input[type="number"] { width: 90px; padding: 0.3rem; background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 6px; }
 #action-bar .hint { width: 100%; text-align: center; font-size: 0.85rem; color: var(--text-dim); }
@@ -289,9 +368,11 @@ body.hide-styles .seat .style { display: none; }
   50%      { box-shadow: 0 0 0 3px var(--glow); }
 }
 
+#table-foot { display: grid; gap: var(--s-2); }
 #ws-status { text-align: center; min-height: 1.2rem; color: var(--accent); font-size: 0.85rem; }
-#raw { margin-top: 1rem; color: var(--text-dim); }
-#raw pre { overflow-x: auto; background: var(--sunken); padding: 0.5rem; border-radius: 6px; }
+#ws-status:empty { display: none; }
+#raw { color: var(--text-dim); }
+#raw pre { overflow-x: auto; background: var(--sunken); padding: var(--s-2); border-radius: 6px; }
 
 /* ── Stats modal ──────────────────────────────────────────────────────────── */
 #stats-modal {
@@ -307,29 +388,29 @@ body.hide-styles .seat .style { display: none; }
 }
 #stats-head {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border); font-weight: 600;
+  padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); font-weight: 600;
 }
-#stats-close { background: none; color: var(--text); padding: 0 0.4rem; font-size: 1rem; }
+#stats-close { background: none; color: var(--text); padding: 0 var(--s-2); font-size: 1rem; }
 #stats-close:hover { background: var(--surface-3); }
-#stats-body { padding: 0.6rem 0.9rem; overflow-x: auto; }
+#stats-body { padding: var(--s-4); overflow-x: auto; }
 #stats-body table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-#stats-body th, #stats-body td { text-align: right; padding: 0.3rem 0.4rem; white-space: nowrap; }
+#stats-body th, #stats-body td { text-align: right; padding: var(--s-1) var(--s-2); white-space: nowrap; }
 #stats-body th:first-child, #stats-body td:first-child { text-align: left; }
 #stats-body thead th { border-bottom: 1px solid var(--border); color: var(--text-dim); }
 #stats-body .pos { color: var(--pos); }
 #stats-body .neg { color: var(--neg); }
 #stats-body .dim { color: var(--text-dim); }
 #stats-body .stat-style { font-size: 0.7rem; color: var(--text-dim); }
-#stats-body .insights { margin-top: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.7rem; }
-#stats-body .insights h4 { margin: 0 0 0.4rem; font-size: 0.9rem; }
-#stats-body .ins-sub { margin: 0.6rem 0 0.2rem; color: var(--text-dim); font-size: 0.8rem; }
+#stats-body .insights { margin-top: var(--s-5); border-top: 1px solid var(--border); padding-top: var(--s-4); }
+#stats-body .insights h4 { margin: 0 0 var(--s-2); font-size: 0.9rem; }
+#stats-body .ins-sub { margin: var(--s-4) 0 var(--s-1); color: var(--text-dim); font-size: 0.8rem; }
 #stats-body .ins-line { font-size: 0.85rem; padding: 0.1rem 0; }
-#stats-btn, #quit-btn, #help-btn { flex-shrink: 0; font-size: 0.85rem; padding: 0.3rem 0.7rem; }
+#stats-btn, #quit-btn, #help-btn { flex-shrink: 0; font-size: 0.85rem; padding: var(--s-2) var(--s-3); }
 
 /* ── Between-hands summary card ───────────────────────────────────────────── */
 .hand-summary {
   width: 100%; box-sizing: border-box; text-align: center;
-  padding: 0.45rem 0.75rem; margin-bottom: 0.5rem;
+  padding: var(--s-2) var(--s-3); margin-bottom: var(--s-2);
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface-3);
 }
 .hand-summary.win { border-color: var(--pos); }
@@ -337,7 +418,7 @@ body.hide-styles .seat .style { display: none; }
 .hand-summary .hs-headline { font-weight: 600; font-size: 0.95rem; }
 .hand-summary.win .hs-headline { color: var(--pos); }
 .hand-summary.folded .hs-headline { color: var(--text-dim); font-weight: 500; }
-.hand-summary .hs-line { font-size: 0.78rem; margin-top: 0.15rem; }
+.hand-summary .hs-line { font-size: 0.78rem; margin-top: var(--s-1); }
 
 /* ── Confirm dialog ───────────────────────────────────────────────────────── */
 #confirm-modal {
@@ -348,11 +429,11 @@ body.hide-styles .seat .style { display: none; }
 #confirm-modal.hidden { display: none; }
 #confirm-box {
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  max-width: 400px; width: calc(100% - 2rem); padding: 1.1rem 1.2rem;
+  max-width: 400px; width: calc(100% - 2rem); padding: var(--s-5);
   box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.6);
 }
-#confirm-msg { margin-bottom: 1rem; font-size: 0.95rem; line-height: 1.4; }
-#confirm-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
+#confirm-msg { margin-bottom: var(--s-5); font-size: 0.95rem; line-height: 1.4; }
+#confirm-actions { display: flex; justify-content: flex-end; gap: var(--s-2); }
 
 /* ── Glossary / Help modal ────────────────────────────────────────────────── */
 #help-modal {
@@ -372,56 +453,56 @@ body.hide-styles .seat .style { display: none; }
 }
 #help-head {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 0.7rem 0.9rem; font-weight: 600; font-size: 1.05rem;
+  padding: var(--s-3) var(--s-4); font-weight: 600; font-size: 1.05rem;
 }
-#help-close { background: none; color: var(--text); padding: 0 0.4rem; font-size: 1rem; }
+#help-close { background: none; color: var(--text); padding: 0 var(--s-2); font-size: 1rem; }
 #help-close:hover { background: var(--surface-3); }
-#help-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.9rem 0.7rem; }
-#help-tabs button { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
+#help-tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 0 var(--s-4) var(--s-3); }
+#help-tabs button { font-size: 0.8rem; padding: var(--s-1) var(--s-2); }
 #help-tabs button.active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
-#help-body { padding: 0.2rem 0.9rem 1rem; }
-.gloss-section { display: none; margin-top: 0.8rem; }
+#help-body { padding: 0 var(--s-4) var(--s-5); }
+.gloss-section { display: none; margin-top: var(--s-4); }
 .gloss-section.active { display: block; }
 .gloss-section h4 {
-  margin: 0 0 0.5rem; padding-bottom: 0.3rem; font-size: 0.95rem; color: var(--accent);
+  margin: 0 0 var(--s-3); padding-bottom: var(--s-1); font-size: 0.95rem; color: var(--accent);
   border-bottom: 1px solid var(--border-soft);
 }
 .gloss-section h4 .dim { color: var(--text-dim); font-weight: normal; font-size: 0.8rem; }
-.gloss-intro { margin: 0 0 0.5rem; font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
+.gloss-intro { margin: 0 0 var(--s-3); font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
 .gloss-row {
-  display: grid; grid-template-columns: 132px 1fr; gap: 0.7rem;
-  padding: 0.24rem 0; font-size: 0.88rem; line-height: 1.45; align-items: baseline;
+  display: grid; grid-template-columns: 132px 1fr; gap: var(--s-3);
+  padding: var(--s-1) 0; font-size: 0.88rem; line-height: 1.45; align-items: baseline;
 }
 .gloss-term { font-weight: 600; }
 .gloss-def { color: var(--text); }
 .gloss-def em, .gloss-intro em { color: var(--text); font-style: normal; font-weight: 600; }
 @media (max-width: 560px) {
-  .gloss-row { grid-template-columns: 1fr; gap: 0.05rem; padding: 0.35rem 0; }
+  .gloss-row { grid-template-columns: 1fr; gap: 0; padding: var(--s-2) 0; }
 }
 
 /* ── Landing menu ─────────────────────────────────────────────────────────── */
-#menu h1 { text-align: center; }
-#menu-list { display: grid; gap: 0.6rem; max-width: 360px; margin: 1.5rem auto 0; }
+#menu h1 { text-align: center; margin: 0; }
+#menu-list { display: grid; gap: var(--s-2); max-width: 360px; margin: var(--s-6) auto 0; }
 #menu-list button {
-  text-align: left; font-size: 1.05rem; padding: 0.75rem 1rem; font-weight: 500;
+  text-align: left; font-size: 1.05rem; padding: var(--s-3) var(--s-4); font-weight: 500;
   background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
 }
 #menu-list button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--accent); }
 #menu-list button:disabled { opacity: 0.5; }
 #menu-list .soon { font-size: 0.75rem; color: var(--text-dim); }
-.back-btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-size: 0.85rem; padding: 0.3rem 0.7rem; margin-bottom: 0.75rem; }
+.back-btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-size: 0.85rem; padding: var(--s-2) var(--s-3); margin-bottom: var(--s-3); }
 .back-btn:hover { background: var(--surface-3); }
 
 /* ── Tournament stats viewer ──────────────────────────────────────────────── */
-#sv-header { display: flex; align-items: center; gap: 1rem; }
+#sv-header { display: flex; align-items: center; gap: var(--s-4); }
 #sv-header h1 { margin: 0; }
-#sv-controls { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
-#sv-difficulty { padding: 0.35rem; background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 6px; }
-#sv-tabs { display: flex; gap: 0.5rem; }
+#sv-controls { display: flex; align-items: center; gap: var(--s-5); margin: var(--s-5) 0 var(--s-4); flex-wrap: wrap; }
+#sv-difficulty { padding: var(--s-2); background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 6px; }
+#sv-tabs { display: flex; gap: var(--s-2); }
 #sv-tabs button.active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
 #sv-body { overflow-x: auto; }
 #sv-body table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 1rem; }
-#sv-body th, #sv-body td { text-align: right; padding: 0.3rem 0.4rem; white-space: nowrap; }
+#sv-body th, #sv-body td { text-align: right; padding: var(--s-1) var(--s-2); white-space: nowrap; }
 #sv-body th:first-child, #sv-body td:first-child,
 #sv-body th:nth-child(2), #sv-body td:nth-child(2) { text-align: left; }
 #sv-body thead th { border-bottom: 1px solid var(--border); color: var(--text-dim); }
@@ -438,14 +519,14 @@ body.hide-styles .seat .style { display: none; }
 #sv-body .ins-line { padding: 0.15rem 0; }
 
 /* ── Simulation stats viewer ──────────────────────────────────────────────── */
-#ssv-header { display: flex; align-items: center; gap: 1rem; }
+#ssv-header { display: flex; align-items: center; gap: var(--s-4); }
 #ssv-header h1 { margin: 0; }
-#ssv-controls { margin: 1rem 0; }
-#ssv-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+#ssv-controls { margin: var(--s-5) 0 var(--s-4); }
+#ssv-tabs { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 #ssv-tabs button.active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
 #ssv-body { overflow-x: auto; }
 #ssv-body table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 1rem; }
-#ssv-body th, #ssv-body td { text-align: right; padding: 0.3rem 0.4rem; white-space: nowrap; }
+#ssv-body th, #ssv-body td { text-align: right; padding: var(--s-1) var(--s-2); white-space: nowrap; }
 #ssv-body th:first-child, #ssv-body td:first-child { text-align: left; }
 #ssv-body thead th { border-bottom: 1px solid var(--border); color: var(--text-dim); }
 #ssv-body .pos { color: var(--pos); }
@@ -458,28 +539,30 @@ body.hide-styles .seat .style { display: none; }
 #ssv-body .ssv-matrix th:first-child { text-align: left; }
 
 /* ── Simulation runner ────────────────────────────────────────────────────── */
-#sim-header { display: flex; align-items: center; gap: 1rem; }
+#sim-header { display: flex; align-items: center; gap: var(--s-4); }
 #sim-header h1 { margin: 0; }
-#sim-type-picker { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+#sim-type-picker { display: flex; gap: var(--s-2); flex-wrap: wrap; margin: var(--s-5) 0; }
 #sim-type-picker button.active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
-#sim-form { display: grid; gap: 0.75rem; max-width: 420px; }
+/* One column measure across the whole screen: the form, the progress block and
+   the result chart previously ended at 420 / 520 / 620px, so nothing lined up. */
+#sim-form { display: grid; gap: var(--s-3); max-width: 520px; }
 #sim-form label { display: block; }
-#sim-form label.inline { display: flex; align-items: center; gap: 0.4rem; }
+#sim-form label.inline { display: flex; align-items: center; gap: var(--s-2); }
 #sim-form input[type="number"], #sim-form select {
-  width: 100%; padding: 0.45rem; margin-top: 0.2rem;
+  width: 100%; padding: var(--s-2); margin-top: var(--s-1);
   background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 6px;
 }
 #sim-form .dim { color: var(--text-dim); font-weight: normal; }
-#sim-run { margin: 1rem 0; max-width: 520px; }
-#sim-progress-line { font-variant-numeric: tabular-nums; margin-bottom: 0.4rem; }
+#sim-run { margin: var(--s-5) 0; max-width: 520px; }
+#sim-progress-line { font-variant-numeric: tabular-nums; margin-bottom: var(--s-2); }
 #sim-bar { height: 14px; background: var(--sunken); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 #sim-bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.3s ease; }
-#sim-run-note { margin: 0.4rem 0; font-size: 0.85rem; }
-#sim-cancel { margin-top: 0.2rem; }
+#sim-run-note { margin: var(--s-2) 0; font-size: 0.85rem; }
+#sim-cancel { margin-top: var(--s-1); }
 
-#sim-results { overflow-x: auto; margin-top: 1rem; }
+#sim-results { overflow-x: auto; margin-top: var(--s-5); }
 #sim-results table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 1rem; }
-#sim-results th, #sim-results td { text-align: right; padding: 0.3rem 0.4rem; white-space: nowrap; }
+#sim-results th, #sim-results td { text-align: right; padding: var(--s-1) var(--s-2); white-space: nowrap; }
 #sim-results th:first-child, #sim-results td:first-child { text-align: left; }
 #sim-results thead th { border-bottom: 1px solid var(--border); color: var(--text-dim); }
 #sim-results .pos { color: var(--pos); }
@@ -492,8 +575,8 @@ body.hide-styles .seat .style { display: none; }
 #sim-results .sim-cancelled { color: var(--warn); font-weight: 600; margin-bottom: 0.6rem; }
 #sim-results tr.sim-best { font-weight: 600; }
 
-.sim-chart { display: grid; gap: 0.25rem; max-width: 620px; }
-.sim-bar-row { display: grid; grid-template-columns: 9rem 1fr 4rem; align-items: center; gap: 0.5rem; font-size: 0.8rem; }
+.sim-chart { display: grid; gap: var(--s-1); max-width: 520px; }
+.sim-bar-row { display: grid; grid-template-columns: 9rem 1fr 4rem; align-items: center; gap: var(--s-2); font-size: 0.8rem; }
 .sim-bar-label { overflow: hidden; text-overflow: ellipsis; }
 .sim-bar-track { background: var(--sunken); border-radius: 3px; height: 14px; }
 .sim-bar-val { display: block; height: 100%; border-radius: 3px; }
@@ -506,29 +589,53 @@ body.hide-styles .seat .style { display: none; }
 /* ── Simple display mode ──────────────────────────────────────────────────────
    CSS-only: drop the felt ellipse and absolute positioning; inline left/top are
    inert once the seats are position:static, so no JS/DOM change is needed. */
-body.simple #felt { height: auto; max-width: none; background: none; border-radius: 0; box-shadow: none; padding: 0; }
-body.simple #seats { position: static; display: flex; flex-direction: column; gap: 4px; }
+body.simple #felt { height: auto; min-height: 0; max-height: none; max-width: none; background: none; border-radius: 0; box-shadow: none; padding: 0; }
+body.simple #seats { position: static; display: flex; flex-direction: column; gap: var(--s-1); }
 body.simple .seat {
   position: static; transform: none; width: 100%;
-  display: flex; gap: 0.6rem; align-items: baseline; text-align: left;
+  display: flex; gap: var(--s-3); align-items: baseline; text-align: left;
   backdrop-filter: none;
 }
 body.simple .seat .name { flex: 1; }
-body.simple #center { position: static; transform: none; margin: 0.6rem 0; }
-
-/* ── Responsive ───────────────────────────────────────────────────────────────
-   Below 860px the balancing spacer + sidebar can't fit, so stack to one column
-   and centre the felt within it. */
-/* Below 1200px the two balancing spacers would squeeze the felt, so stack the
-   History panel below and let the felt take the full (centred) width. */
-@media (max-width: 1200px) {
-  #table:not(.hidden) { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
-  #table-main { grid-column: 1; }
-  #history-panel { grid-column: 1; width: 100%; max-height: 240px; }
+body.simple #center { position: static; transform: none; margin: var(--s-3) 0; }
+body.simple #caption {
+  position: static; transform: none; width: auto; max-width: none; margin: var(--s-2) 0;
+}
+/* The stacked view has no fixed-size felt to flex, so the play column drops the
+   viewport-height grid and simply flows. The action bar instead sticks to the
+   bottom edge, so it stays reachable however long the seat list runs. */
+body.simple #table:not(.hidden) { min-height: 0; }
+body.simple #table-main { grid-template-rows: auto auto auto auto; }
+body.simple #you-panel {
+  position: sticky; bottom: 0; z-index: 5;
+  box-shadow: 0 -8px 20px -12px var(--shadow);
 }
 
-@media (max-width: 640px) {
-  .screen { padding: 1rem; }
+/* ── Responsive ───────────────────────────────────────────────────────────────
+   Below 1080px the History rail leaves the felt under ~740px, which is where the
+   seat ring starts crowding, so the rail stacks underneath and the felt takes the
+   full centred width. */
+@media (max-width: 1080px) {
+  #table:not(.hidden) { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+  #table-main { grid-column: 1; }
+  #history-panel { grid-column: 1; width: 100%; align-self: auto; max-height: 240px; }
+}
+
+/* Below 768px the ellipse can no longer hold a seat ring at all — simple mode is
+   the default here (initSimpleMode uses the same breakpoint). */
+@media (max-width: 767px) {
+  .screen { padding: var(--top-strip) var(--s-4) var(--s-4); }
+  #table:not(.hidden) { min-height: 0; }
+  #table-main { grid-template-rows: auto auto auto auto; }
+  #felt { max-height: none; }
+  /* Hit areas reach the 44px guideline without costing 44px of header height. */
+  #hdr-toggles label { position: relative; }
+  #hdr-toggles label::after { content: ""; position: absolute; inset: -4px -6px; }
+  #you-panel { padding: var(--s-3); }
+  /* Touch targets: the header controls were 27px and 19px tall on a phone. */
+  #hdr-actions button { min-height: 2.75rem; }
+  #hdr-toggles { gap: var(--s-2) var(--s-4); }
+  #hdr-toggles label { min-height: 2.25rem; }
   #action-bar button { min-height: 2.75rem; }
   #action-bar input[type="range"] { width: 100%; }
   .seat { font-size: 0.8rem; }
