@@ -172,8 +172,12 @@ button:disabled { background: var(--surface-3); color: var(--text-dim); cursor: 
   align-items: stretch;
   max-width: 1224px;
   /* Fill the viewport minus this screen's own padding, so the play column ends
-     exactly at the fold rather than one padding-height past it. */
-  min-height: calc(100dvh - var(--top-strip) - var(--s-5));
+     exactly at the fold rather than one padding-height past it. A definite
+     height, not a minimum: with the row sized by content, every history line
+     would grow the rail, the row, and the play column with it, sinking the
+     your-seat panel under the felt. */
+  height: calc(100dvh - var(--top-strip) - var(--s-5));
+  grid-template-rows: minmax(0, 1fr);
 }
 #table-main {
   grid-column: 1;
@@ -604,7 +608,7 @@ body.simple #caption {
 /* The stacked view has no fixed-size felt to flex, so the play column drops the
    viewport-height grid and simply flows. The action bar instead sticks to the
    bottom edge, so it stays reachable however long the seat list runs. */
-body.simple #table:not(.hidden) { min-height: 0; }
+body.simple #table:not(.hidden) { height: auto; min-height: 0; }
 body.simple #table-main { grid-template-rows: auto auto auto auto; }
 body.simple #you-panel {
   position: sticky; bottom: 0; z-index: 5;
@@ -616,7 +620,11 @@ body.simple #you-panel {
    seat ring starts crowding, so the rail stacks underneath and the felt takes the
    full centred width. */
 @media (max-width: 1080px) {
-  #table:not(.hidden) { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+  /* Stacked, the rail is its own capped row, so the screen can flow again. */
+  #table:not(.hidden) {
+    grid-template-columns: minmax(0, 1fr); max-width: 900px;
+    height: auto; min-height: calc(100dvh - var(--top-strip) - var(--s-5));
+  }
   #table-main { grid-column: 1; }
   #history-panel { grid-column: 1; width: 100%; align-self: auto; max-height: 240px; }
 }
